@@ -1,0 +1,32 @@
+name: BaconZero v1
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  host:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and test simulator and portable drivers
+        run: make -j2 test
+      - name: Memory and undefined behavior checks
+        run: make -j2 sanitize
+  firmware:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install ARM compiler
+        run: sudo apt-get update && sudo apt-get install -y gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib
+      - name: Fetch checksum-pinned upstream sources
+        run: python3 tools/fetch_deps.py
+      - name: Build reference nRF52840 firmware
+        run: python3 tools/build_firmware.py --reference-board
+      - uses: actions/upload-artifact@v4
+        with:
+          name: baconzero-reference-firmware
+          path: |
+            build/nrf52840/reference/baconzero.elf
+            build/nrf52840/reference/baconzero.hex
+            build/nrf52840/reference/baconzero.bin
+            build/nrf52840/reference/baconzero.map
+            build/nrf52840/reference/board.txt

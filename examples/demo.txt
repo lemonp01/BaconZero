@@ -1,0 +1,16 @@
+# Deterministic simulator demonstration. No physical radio transmission.
+status
+nfc scan
+cc1101 freq 433920000
+cc1101 tx 4241434F4E
+cc1101 rx 100
+nrf 0 channel 40
+nrf 1 channel 40
+nrf 0 tx 48656C6C6F
+nrf 1 rx 100
+ir tx 0x10 0x20
+ir rx 100
+sleep
+status
+wake
+status

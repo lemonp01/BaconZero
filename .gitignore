@@ -1,0 +1,5 @@
+build/
+.deps/
+__pycache__/
+.DS_Store
+firmware/nrf52840/board_custom.hpp
