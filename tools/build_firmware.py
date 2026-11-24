@@ -14,7 +14,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     board = parser.add_mutually_exclusive_group(required=True)
     board.add_argument("--reference-board", action="store_true", help="build unconfirmed example wiring only")
-    board.add_argument("--board", type=pathlib.Path, help="custom board header (copy board_reference.hpp)")
+    board.add_argument("--board", type=pathlib.Path, help="custom board header (copy board_reference.h)")
     parser.add_argument("--toolchain", type=pathlib.Path, help="Arm GNU Toolchain bin directory")
     parser.add_argument("--jobs", type=int, default=min(8, os.cpu_count() or 2))
     args = parser.parse_args()
@@ -22,9 +22,9 @@ def main():
     if not gcc or not pathlib.Path(gcc).is_file():
         parser.error("arm-none-eabi-gcc is missing; use --toolchain /path/to/bin")
     prefix = gcc[:-3]
-    gxx, objcopy, size_tool = prefix + "g++", prefix + "objcopy", prefix + "size"
+    objcopy, size_tool = prefix + "objcopy", prefix + "size"
     base = ROOT / "firmware/nrf52840"
-    board_header = (base / "board_reference.hpp") if args.reference_board else args.board.resolve()
+    board_header = (base / "board_reference.h") if args.reference_board else args.board.resolve()
     if not board_header.is_file():
         parser.error(f"Board header missing: {board_header}")
     deps = ROOT / ".deps"
@@ -44,7 +44,7 @@ def main():
               f'-DBACONZERO_BOARD_HEADER="{board_header}"']
     for path in includes:
         common.extend(["-I", str(path)])
-    own = sorted((ROOT / "src").glob("*.cpp")) + sorted(base.glob("*.cpp"))
+    own = sorted((ROOT / "src").glob("*.c")) + sorted(base.glob("*.c"))
     vendor = [kernel / name for name in ["tasks.c", "queue.c", "list.c",
               "portable/MemMang/heap_4.c", "portable/GCC/ARM_CM4F/port.c"]]
     vendor.extend([mdk / "system_nrf52840.c", mdk / "gcc_startup_nrf52840.S"])
@@ -53,12 +53,10 @@ def main():
     for index, source in enumerate(own + vendor):
         obj = output / f"{index}_{source.stem}.o"
         objects.append(obj)
-        command = [gxx if source.suffix == ".cpp" else gcc, *common]
-        if source.suffix == ".cpp":
-            command += ["-std=c++17", "-fno-exceptions", "-fno-rtti", "-fno-threadsafe-statics",
-                        "-Wall", "-Wextra", "-Wpedantic", "-Werror"]
-        elif source.suffix == ".c":
+        command = [gcc, *common]
+        if source.suffix == ".c":
             command += ["-std=c11", "-Wall", "-Wextra"]
+            if source in own: command += ["-Wpedantic", "-Wstrict-prototypes", "-Werror"]
         command += ["-c", str(source), "-o", str(obj)]
         jobs.append((source.name, command))
 
@@ -76,10 +74,10 @@ def main():
             failed |= result.returncode != 0
     if failed: return 1
     elf = output / "baconzero.elf"
-    link = [gxx, *common, "-nostartfiles", "--specs=nano.specs", "--specs=nosys.specs",
+    link = [gcc, *common, "-nostartfiles", "--specs=nano.specs", "--specs=nosys.specs",
             "-Wl,--gc-sections", f"-Wl,-Map={output / 'baconzero.map'}", "-Wl,--print-memory-usage",
             "-T", str(base / "linker.ld"),
-            *map(str, objects), "-Wl,--start-group", "-lc", "-lm", "-lnosys", "-lstdc++", "-Wl,--end-group", "-o", str(elf)]
+            *map(str, objects), "-Wl,--start-group", "-lc", "-lm", "-lnosys", "-Wl,--end-group", "-o", str(elf)]
     subprocess.run(link, cwd=ROOT, check=True)
     for form, suffix in [("ihex", "hex"), ("binary", "bin")]:
         subprocess.run([objcopy, "-O", form, str(elf), str(elf.with_suffix("."+suffix))], check=True)

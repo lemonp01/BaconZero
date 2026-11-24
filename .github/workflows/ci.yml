@@ -8,7 +8,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Compile and test simulator and portable drivers
-        run: make -j2 test
+        run: make -j2 test wifi-example
       - name: Memory and undefined behavior checks
         run: make -j2 sanitize
   firmware:
@@ -16,7 +16,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install ARM compiler
-        run: sudo apt-get update && sudo apt-get install -y gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib
+        run: sudo apt-get update && sudo apt-get install -y gcc-arm-none-eabi libnewlib-arm-none-eabi
       - name: Fetch checksum-pinned upstream sources
         run: python3 tools/fetch_deps.py
       - name: Build reference nRF52840 firmware

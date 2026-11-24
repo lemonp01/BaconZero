@@ -5,7 +5,11 @@ flowchart TD
   UART[UART RX interrupt] --> Ring[512-byte ring]
   Ring --> Console[FreeRTOS console task]
   Console --> Queue[4-command queue]
-  Button[Optional status button] --> Console
+  Buttons[Three buttons] --> Input[Button task / debounce]
+  Input --> Events[Bounded event queue]
+  Events --> UI[Handheld menu]
+  UI --> App
+  UI --> OLED[SSD1306 / TWIM1]
   Queue --> App[Application / single device task]
   App --> Device[Device interface]
   Device --> Hardware[nRF52840 hardware backend]
@@ -18,13 +22,19 @@ flowchart TD
   Hardware --> ADC[Battery SAADC]
 ```
 
-`src/` and `include/baconzero/` contain dependency-free C++17 application logic, radio/NFC drivers, NEC codecs, and battery policy. `sim/` supplies deterministic virtual devices; `firmware/nrf52840/` supplies board peripherals, startup, and FreeRTOS scheduling. Drivers receive explicit transport/clock interfaces so protocol tests run on a desktop without mocking memory-mapped registers.
+`src/` and `include/baconzero/` contain dependency-free C11 application logic, radio/NFC drivers, NEC codecs, and battery policy. `sim/` supplies deterministic virtual devices; `firmware/nrf52840/` supplies board peripherals, startup, and FreeRTOS scheduling. Drivers receive explicit C transport/clock callback tables with caller-owned context so protocol tests run on a desktop without mocking memory-mapped registers.
 
-The device task is the sole owner of all hardware operations. This makes shared SPI access deterministic and prevents conflicting chip-select or NFC transactions. Receive commands are synchronous, bounded windows (1–5000 ms at the console), not continuous background sniffers. The serial task can queue subsequent commands while the device task waits. IRQs at priority 2 never call FreeRTOS; the kernel syscall priority threshold is 5.
+The device task is the sole owner of peripheral commands and OLED writes; the button task only samples GPIO inputs and queues events. This makes shared SPI access deterministic and prevents conflicting chip-select or NFC transactions. Receive commands are synchronous, bounded windows (1–5000 ms at the console), not continuous background sniffers. The serial task can queue subsequent commands while the device task waits. IRQs at priority 2 never call FreeRTOS; the kernel syscall priority threshold is 5.
 
-Core command lines are limited to 192 bytes, radio packets to their FIFO capacities, NFC frames to 262 bytes, and NEC envelopes to 68 pulses. Oversized serial lines and UART overflow are discarded through a line delimiter. The input ring and four-command queue are bounded. Portable protocol paths use fixed arrays; FreeRTOS allocations come from a 64 KiB heap at task/queue creation. Task stacks are 2 KiB (console), 8 KiB (device), and 1 KiB (idle); the separate main/interrupt stack reserves 4 KiB.
+Core command lines are limited to 192 bytes, radio packets to their FIFO capacities, NFC frames to 262 bytes, and NEC envelopes to 68 pulses. Oversized serial lines and UART overflow are discarded through a line delimiter. The input ring and four-command queue are bounded. Portable protocol paths use fixed arrays; FreeRTOS allocations come from a 64 KiB heap at task/queue creation. Task stacks are 2 KiB (console), 8 KiB (device), 1 KiB (buttons), and 1 KiB (idle); the separate main/interrupt stack reserves 4 KiB.
 
 The watchdog supervises the device task after initialization with a 15-second interval. Individual peripheral waits and protocol timeouts are shorter. A watchdog reset is recovery from a stall, not a substitute for reporting ordinary module errors. A missing radio/NFC module leaves other modules usable, and `wake` re-probes configured devices while retaining tuning/address changes in RAM.
+
+## Handheld and extensions
+
+`Handheld` maps button events to menu actions and the same command parser used by serial. Its result log is bounded to 32 rows of 21 characters. A transmit action requires a separate Select confirmation; pending button presses are discarded during work. NEC learning stores one decoded command in RAM. `Ssd1306` renders a 1024-byte page framebuffer and transfers it through `OledTransport`; the board adapter owns TWIM1 with bounded I2C waits. No display updates occur from an ISR. A failed display is re-probed every three seconds and recovers at the home menu.
+
+`Application` accepts an optional `CommandExtension`. The shipped `user_commands()` callback table implements `hello`. Extensions receive validated tokens, cannot override built-ins, and are blocked during peripheral sleep. See [developer-guide.md](developer-guide.md) for registration, module integration, and the external Wi-Fi reader example.
 
 ## RF profiles
 
@@ -40,6 +50,6 @@ NEC uses a logical carrier envelope, independent of electrical polarity. Hardwar
 
 ## Power behavior
 
-`sleep` powers down the radios, turns off the PN532 RF field, and disables IR timing/PWM resources. The serial interface remains available. The CPU idles with WFI between RTOS ticks; this is **peripheral standby, not a measured low-current System OFF mode**. If standby partially fails, the application still blocks operations until `wake` reinitializes devices and reports any unavailable modules.
+`sleep` powers down the radios, turns off the PN532 RF field, and disables IR timing/PWM resources. The serial interface, buttons, and OLED wake instructions remain available. The CPU idles with WFI between RTOS ticks; this is **peripheral standby, not a measured low-current System OFF mode**. If standby partially fails, the application still blocks operations until `wake` reinitializes devices and reports any unavailable modules.
 
 Battery readings are optional and unknown by default. A configured SAADC channel uses offset calibration, 12-bit sampling, internal 0.6 V reference, 1/6 gain, and a board-specified divider ratio. Only plausible 2500–4350 mV values receive an approximate percentage. Critical starts at ≤3350 mV and clears at ≥3450 mV; low starts at ≤3550 mV and clears at ≥3650 mV. Transmissions are inhibited when the measured state is critical. An unknown sensor value does not prevent USB-powered operation. This software is not a charger, battery protector, or calibrated fuel gauge.

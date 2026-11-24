@@ -78,6 +78,11 @@ status
         interactive = subprocess.run([str(binary)], input="help\nquit\n", capture_output=True, text=True, timeout=10)
         check(interactive.returncode == 0 and "desktop simulator" in interactive.stdout,
               "interactive input through stdin should work")
+        handheld = subprocess.run([str(binary), "--ui"], input="next\nselect\nback\nhello\nquit\n",
+                                  capture_output=True, text=True, timeout=10)
+        check(handheld.returncode == 0 and "UID=04BAC001" in handheld.stdout
+              and "Hello from your app!" in handheld.stdout and "|BACONZERO" in handheld.stdout,
+              "standalone handheld simulator must navigate, scan and run extensions")
     print("CLI tests passed")
 
 

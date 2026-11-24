@@ -5,6 +5,7 @@ Use a 115200 baud, 8N1 terminal with no hardware flow control. Enable local echo
 | Command | Effect |
 | --- | --- |
 | `help` | Command summary and packet limits |
+| `hello` | Working developer-extension example; also available under User apps on the OLED |
 | `status` | Firmware/platform, uptime, module initialization state, sleep state, battery reading |
 | `sleep` | Peripheral standby; serial stays awake |
 | `wake` | Reinitialize configured modules and restore runtime tuning; report unavailable modules |
@@ -36,3 +37,5 @@ The simulator uses the same application command parser. It replaces hardware ope
 Virtual CC1101 TX loops back to its own inbox. Matching nRF channel/address settings route a packet to the peer inbox. Each inbox is limited to three packets. IR TX stores a virtual envelope for the next RX. These shortcuts demonstrate software flows, not radio propagation, real hardware timing, or transmit/receive overlap.
 
 `./build/host/baconzero --script path/to/file.txt` runs a command file; blank lines and lines starting with `#` are ignored. Exit status is 0 if all executed commands succeed, 1 if any command fails, and 2 for invocation/file errors. Scripts continue after command errors so diagnostic commands can still run.
+
+For standalone controls, see [handheld.md](handheld.md). `make ui` previews that menu using `prev`, `next`, `select`, and `back`. For new commands and applications, see [developer-guide.md](developer-guide.md).
