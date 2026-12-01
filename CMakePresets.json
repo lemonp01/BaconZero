@@ -1,0 +1,52 @@
+{
+  "version": 3,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 20,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "host",
+      "displayName": "Host smoke/test build",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build-host",
+      "cacheVariables": {
+        "BZERO_PLATFORM": "host",
+        "BZERO_BUILD_TESTS": "ON"
+      }
+    },
+    {
+      "name": "nice-nano",
+      "displayName": "nice!nano v2 / nRF52840 UF2 build",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build-nice-nano",
+      "toolchainFile": "${sourceDir}/cmake/toolchains/arm-none-eabi-gcc.cmake",
+      "cacheVariables": {
+        "BZERO_PLATFORM": "nrf52840",
+        "BZERO_BOARD": "nice_nano_v2",
+        "BZERO_BUILD_TESTS": "OFF",
+        "CMAKE_BUILD_TYPE": "MinSizeRel"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "host",
+      "configurePreset": "host"
+    },
+    {
+      "name": "nice-nano",
+      "configurePreset": "nice-nano"
+    }
+  ],
+  "testPresets": [
+    {
+      "name": "host",
+      "configurePreset": "host",
+      "output": {
+        "outputOnFailure": true
+      }
+    }
+  ]
+}
