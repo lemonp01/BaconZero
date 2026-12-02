@@ -1,6 +1,24 @@
-build/
-.deps/
+# Local build outputs, firmware images, and downloaded dependencies
+/build/
+/build-*/
+/.deps/
+
+# CMake and Ninja outputs from a build in the repository root
+/.cmake/
+/CMakeCache.txt
+/CMakeFiles/
+/CTestTestfile.cmake
+/Testing/
+/cmake_install.cmake
+/build.ninja
+/.ninja_deps
+/.ninja_log
+
+# Python and OS-generated files
 __pycache__/
 .DS_Store
-firmware/nrf52840/board_custom.hpp
-firmware/nrf52840/board_custom.h
+Thumbs.db
+
+# Local board wiring
+/firmware/nrf52840/board_custom.hpp
+/firmware/nrf52840/board_custom.h

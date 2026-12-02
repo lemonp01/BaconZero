@@ -1,8 +1,9 @@
-/* BaconZero bare-metal nRF52840 image: no SoftDevice or bootloader reservation.
- * The Nordic startup uses these explicit copy/zero-region symbols. */
+/* The Nordic startup uses these explicit copy/zero-region symbols. */
 ENTRY(Reset_Handler)
+PROVIDE(BZ_FLASH_START = 0x00000000);
+PROVIDE(BZ_FLASH_LIMIT = 0x00100000);
 MEMORY {
-    FLASH (rx)  : ORIGIN = 0x00000000, LENGTH = 1024K
+    FLASH (rx)  : ORIGIN = BZ_FLASH_START, LENGTH = BZ_FLASH_LIMIT - BZ_FLASH_START
     RAM   (rwx) : ORIGIN = 0x20000000, LENGTH = 256K
 }
 PHDRS {

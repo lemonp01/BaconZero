@@ -9,7 +9,7 @@ TESTS := $(patsubst tests/%.c,build/host/%,$(wildcard tests/test_*.c))
 .PHONY: all test sanitize demo ui wifi-example firmware clean
 all: build/host/baconzero
 build/host:
-	mkdir -p $@
+	mkdir $@
 build/host/baconzero: $(CORE) sim/main.c sim/sim_device.c $(HEADERS) | build/host
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(CORE) sim/sim_device.c sim/main.c -o $@
 build/host/test_%: tests/test_%.c $(CORE) $(EXAMPLE) sim/sim_device.c $(HEADERS) | build/host
