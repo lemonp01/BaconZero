@@ -150,6 +150,16 @@ Result hardware_wake(void *context){HardwareDevice *self=context;(void)self;
     return failed?Result_unavailable:Result_ok;
 }
 
+static Result hardware_activity(void *context,Radio radio,uint8_t samples,ActivityScan *result){
+    HardwareDevice *self=context;
+    if(!result)return Result_invalid_argument;
+    *result=(ActivityScan){0};
+    if((radio!=Radio_nrf0&&radio!=Radio_nrf1)||!samples||samples>ACTIVITY_MAX_SAMPLES)
+        return Result_invalid_argument;
+    if(self->sleeping_)return Result_unavailable;
+    return convert_nrf(nrf24_activity(hardware_nrf(self,radio),samples,result));
+}
+
 void hardware_device_init(HardwareDevice *s){
  *s=(HardwareDevice){0};s->frequency_=433920000;s->channels_[0]=s->channels_[1]=40;
  memcpy(s->addresses_[0],nrf24_default_address,5);memcpy(s->addresses_[1],nrf24_default_address,5);
@@ -161,5 +171,5 @@ void hardware_device_init(HardwareDevice *s){
  nrf24_init(&s->nrf0_,board_nrf_transport(&s->nrf_bus0_));
  nrf24_init(&s->nrf1_,board_nrf_transport(&s->nrf_bus1_));
  pn532_init(&s->nfc_,board_pn_transport(&s->nfc_bus_),board_pn_clock());
- s->device=(Device){s,hardware_name,hardware_status,hardware_uptime_ms,hardware_battery_mv,hardware_tune,hardware_address,hardware_transmit,hardware_receive,hardware_scan,hardware_ir_transmit,hardware_ir_receive,hardware_sleep,hardware_wake};
+ s->device=(Device){s,hardware_name,hardware_status,hardware_uptime_ms,hardware_battery_mv,hardware_tune,hardware_address,hardware_transmit,hardware_receive,hardware_scan,hardware_ir_transmit,hardware_ir_receive,hardware_sleep,hardware_wake,hardware_activity};
 }

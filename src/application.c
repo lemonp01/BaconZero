@@ -49,6 +49,36 @@ static bool report(Output *out, Result result) {
 }
 static const char* available(bool b) { return b ? "ready" : "unavailable"; }
 
+/* 21 groups of four 1 MHz center frequencies fit the handheld's 32-row log.
+ * Percentages are averaged threshold-hit fractions, not airtime estimates. */
+static bool activity_report(Device *device,Radio radio,uint8_t samples,Output *out) {
+    ActivityScan scan={0};
+    Result result=device_activity(device,radio,samples,&scan);
+    if(result!=Result_ok)return report(out,result);
+    if(scan.samples!=samples)return report(out,Result_io);
+    for(unsigned ch=0;ch<ACTIVITY_CHANNELS;ch++)
+        if(scan.hits[ch]>samples)return report(out,Result_io);
+    char text[64];
+    snprintf(text,sizeof(text),"ACTIVITY NRF%u RX ONLY\n",(unsigned)radio-1);
+    output_write(out,text);
+    if(scan.simulated)output_write(out,"SIMULATED / NO RF\n");
+    output_write(out,"RPD ~-64dBm threshold\n");
+    snprintf(text,sizeof(text),"%u samples/channel\n",(unsigned)samples);output_write(out,text);
+    output_write(out,"MHz: 4ch avg hit %\n");
+    for(unsigned ch=0;ch<ACTIVITY_CHANNELS;ch+=4){
+        unsigned hits=0;
+        for(unsigned i=0;i<4;i++)hits+=scan.hits[ch+i];
+        const unsigned percent=(100*hits)/(4*samples);
+        char bar[7];
+        for(unsigned i=0;i<6;i++)bar[i]=i<(percent*6+50)/100?'#':'.';
+        bar[6]=0;
+        snprintf(text,sizeof(text),"%u-%u %3u%% %s\n",2400+ch,2403+ch,percent,bar);
+        output_write(out,text);
+    }
+    output_write(out,"Not RSSI or protocol\n");
+    return true;
+}
+
 const char* result_name(Result result) {
     switch (result) {
         case Result_ok: return "ok";
@@ -88,6 +118,7 @@ bool application_execute(Application *self, const char* line, Output *out) {
                   "  cc1101 freq <Hz> | tx <HEX> | rx [1..5000 ms]\n"
                   "  nrf <0|1> channel <0..125> | address <10 hex digits>\n"
                   "  nrf <0|1> tx <HEX> | rx [1..5000 ms]\n"
+                  "  activity <0|1> [1..16 samples/channel] (receive only)\n"
                   "  nfc scan [1..5000 ms]\n"
                   "  ir tx <address> <command> [extended] | rx [1..5000 ms]\n"
                   "CC1101: <=61 bytes; nRF24: <=31 bytes, length-prefixed in a 32-byte air payload.\n"
@@ -115,6 +146,13 @@ bool application_execute(Application *self, const char* line, Output *out) {
     if (equal(args[0], "sleep") && count == 1) return report(out, device_sleep(self->device_));
     if (equal(args[0], "wake") && count == 1) return report(out, device_wake(self->device_));
     if (device_status(self->device_).sleeping) { output_write(out, "ERROR in standby; use wake\n"); return false; }
+    if (equal(args[0], "activity")) {
+        uint32_t samples=ACTIVITY_DEFAULT_SAMPLES;
+        if ((count!=2 && count!=3) || (!equal(args[1],"0")&&!equal(args[1],"1")) ||
+            (count==3 && (!number(args[2],&samples)||!samples||samples>ACTIVITY_MAX_SAMPLES)))
+            return report(out,Result_invalid_argument);
+        return activity_report(self->device_,equal(args[1],"0")?Radio_nrf0:Radio_nrf1,(uint8_t)samples,out);
+    }
     uint32_t timeout = 1000;
     if (equal(args[0], "nfc") && count >= 2 && equal(args[1], "scan")) {
         if (count > 3 || (count == 3 && (!number(args[2], &timeout) || !timeout || timeout > 5000)))

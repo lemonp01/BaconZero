@@ -44,6 +44,7 @@ Custom builds go under `build/nrf52840/custom/`. Check `board.txt` alongside the
 | Button debounce/short/long presses | `src/buttons.c` |
 | Text layout / SSD1306 framebuffer | `src/screen.c`, `src/ssd1306.c` |
 | Hardware-neutral device contract | `include/baconzero/device.h` |
+| Receive-only energy snapshots | `nrf24_activity()` in `src/nrf24.c`; `ActivityScan` and `Device.activity` |
 | Radio/NFC/IR protocol behavior | Matching files under `src/` and `include/baconzero/` |
 | nRF52840 peripheral adapters | `firmware/nrf52840/*_hal.c` |
 | Task creation, queues, input and watchdog | `firmware/nrf52840/platform.c` |

@@ -3,7 +3,7 @@
 Local validation performed on the development machine:
 
 - C11 host build with `-Wall -Wextra -Wpedantic -Werror`.
-- Ten standalone test executables: application, buttons, CC1101, display, extensions, handheld, infrared, nRF24L01+, PN532, and battery policy.
+- Eleven standalone test executables: activity monitor, application, buttons, CC1101, display, extensions, handheld, infrared, nRF24L01+, PN532, and battery policy.
 - End-to-end CLI tests for command files, output, error exit status, malformed input, radio routing, NFC/IR simulation, and battery/standby behavior.
 - AddressSanitizer and UndefinedBehaviorSanitizer runs of the same tests.
 - ARM Cortex-M4F compilation and linking using Arm GNU GCC 13.3.1, producing ELF, Intel HEX, binary, and a linker map for the explicit reference configuration.
@@ -35,3 +35,5 @@ Custom pin assignments, the exact RFID/NFC module, electrical signals, analog ca
 | [Arm CMSIS](https://github.com/ARM-software/CMSIS_5/tree/5.9.0) | 5.9.0 | Cortex-M core headers | Apache-2.0 |
 
 SHA-256 hashes are part of `tools/fetch_deps.py`. Sources and their license notices remain in `.deps/` and are not vendored into this repository. The simulator uses the C standard library and POSIX monotonic clock on macOS/Linux. Firmware and host application sources are C11; the firmware links with `arm-none-eabi-gcc` without libstdc++.
+
+Activity monitor tests verify no TX commands or automatic acknowledgements, RX settling, all 84 channel counts, restored channel/power state, and failure injection at every SPI/CE operation, including cleanup. Application/UI/CLI tests verify synthetic labels, limits, scrolling, and unavailable/standby handling. These checks do not establish physical RF sensitivity or calibration.

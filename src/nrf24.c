@@ -209,6 +209,81 @@ Nrf24Error nrf24_receive(Nrf24 *self, Nrf24Packet *packet, uint32_t timeout_ms) 
     return nrf24_finish(self, Nrf24Error_timeout, true);
 }
 
+Nrf24Error nrf24_activity(Nrf24 *self, uint8_t samples, ActivityScan *result) {
+    if (!result) return Nrf24Error_invalid_argument;
+    *result = (ActivityScan){0};
+    if (!samples || samples > ACTIVITY_MAX_SAMPLES) return Nrf24Error_invalid_argument;
+    if (!self->initialized_) return Nrf24Error_not_initialized;
+
+    ActivityScan scan = {0};
+    const bool was_sleeping = self->sleeping_;
+    const uint8_t saved_channel = self->channel_;
+    const uint64_t started = self->transport_.now_ms(self->transport_.context);
+    Nrf24Error error = self->transport_.set_ce(self->transport_.context, false)
+        ? Nrf24Error_none : Nrf24Error_io;
+    /* Set RX mode before ever asserting CE. Auto-ACK must stay disabled:
+     * even a valid packet addressed to us must not cause a transmission. */
+    if (error == Nrf24Error_none) error = nrf24_write_register(self, kConfig, kReceive);
+    if (error == Nrf24Error_none) error = nrf24_write_register(self, 0x01, 0);
+    uint8_t config = 0, auto_ack = 0;
+    if (error == Nrf24Error_none) error = nrf24_read_register(self, kConfig, &config);
+    if (error == Nrf24Error_none) error = nrf24_read_register(self, 0x01, &auto_ack);
+    if (error == Nrf24Error_none && (config != kReceive || auto_ack != 0)) error = Nrf24Error_io;
+    if (error == Nrf24Error_none && was_sleeping) self->transport_.sleep_ms(self->transport_.context, 2);
+
+    for (unsigned pass = 0; pass < samples && error == Nrf24Error_none; ++pass) {
+        for (unsigned channel = 0; channel < ACTIVITY_CHANNELS; ++channel) {
+            if (self->transport_.now_ms(self->transport_.context) - started >= 5000) {
+                error = Nrf24Error_timeout;
+                break;
+            }
+            error = nrf24_write_register(self, 0x05, (uint8_t)channel);
+            if (error == Nrf24Error_none) error = nrf24_command(self, kFlushRx, NULL);
+            if (error == Nrf24Error_none && !self->transport_.set_ce(self->transport_.context, true))
+                error = Nrf24Error_io;
+            if (error != Nrf24Error_none) break;
+            /* Specification 6.4: RX settling + AGC needs at least 130+40 us.
+             * Explicit delay guarantees this even at an RTOS tick boundary;
+             * the subsequent sleep yields to console/button tasks. */
+            self->transport_.delay_us(self->transport_.context, 200);
+            self->transport_.sleep_ms(self->transport_.context, 1);
+            if (!self->transport_.set_ce(self->transport_.context, false)) {
+                error = Nrf24Error_io;
+                break;
+            }
+            uint8_t rpd = 0;
+            error = nrf24_read_register(self, 0x09, &rpd); // Latched at end of RX.
+            if (error == Nrf24Error_none && rpd > 1) error = Nrf24Error_io;
+            if (error != Nrf24Error_none) break;
+            scan.hits[channel] += rpd;
+            if (self->transport_.now_ms(self->transport_.context) - started >= 5000) {
+                error = Nrf24Error_timeout;
+                break;
+            }
+        }
+    }
+
+    /* Best-effort shutdown on every exit. Power down in RX mode first, so a
+     * failed CE deassertion cannot start TX when restoring the normal profile. */
+    bool cleaned = self->transport_.set_ce(self->transport_.context, false);
+    if (nrf24_write_register(self, kConfig, 0x0D) != Nrf24Error_none) cleaned = false;
+    if (nrf24_write_register(self, 0x05, saved_channel) != Nrf24Error_none) cleaned = false;
+    if (nrf24_command(self, kFlushRx, NULL) != Nrf24Error_none) cleaned = false;
+    if (nrf24_write_register(self, kStatus, 0x70) != Nrf24Error_none) cleaned = false;
+    if (cleaned) {
+        if (nrf24_write_register(self, kConfig, was_sleeping ? kPowerDown : kStandby) != Nrf24Error_none)
+            cleaned = false;
+        else if (!was_sleeping) self->transport_.sleep_ms(self->transport_.context, 2);
+    }
+    if (!cleaned) error = Nrf24Error_io;
+    if (error == Nrf24Error_io) self->initialized_ = false;
+    if (error == Nrf24Error_none) {
+        scan.samples = samples;
+        *result = scan;
+    }
+    return error;
+}
+
 Nrf24Error nrf24_sleep(Nrf24 *self) {
     if (!self->initialized_) return Nrf24Error_not_initialized;
     if (!self->transport_.set_ce(self->transport_.context, false)) return Nrf24Error_io;

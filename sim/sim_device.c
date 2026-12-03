@@ -93,10 +93,26 @@ static Result cb_ir_transmit(void *ctx,const IrSignal *p){return sim_ir_transmit
 static Result cb_ir_receive(void *ctx,IrSignal *p,uint32_t t){return sim_ir_receive(ctx,p,t);}
 static Result cb_sleep(void *ctx){return sim_sleep(ctx);}
 static Result cb_wake(void *ctx){return sim_wake(ctx);}
+static Result sim_activity(void *context,Radio radio,uint8_t samples,ActivityScan *result){
+ SimDevice *self=context;
+ if(!result)return Result_invalid_argument;
+ *result=(ActivityScan){0};
+ if((radio!=Radio_nrf0&&radio!=Radio_nrf1)||!samples||samples>ACTIVITY_MAX_SAMPLES)return Result_invalid_argument;
+ if(self->sleeping_)return Result_unavailable;
+ const unsigned index=(unsigned)radio-1;
+ for(unsigned ch=0;ch<ACTIVITY_CHANNELS;ch++){
+  if(self->activity_percent_[index][ch]>100)return Result_io;
+ }
+ for(unsigned ch=0;ch<ACTIVITY_CHANNELS;ch++)
+  result->hits[ch]=(uint8_t)((self->activity_percent_[index][ch]*samples+50)/100);
+ result->samples=samples;result->simulated=true;return Result_ok;
+}
 void sim_device_init(SimDevice *self){
  *self=(SimDevice){0};self->started_=monotonic_ms();self->battery_=3950;
  self->tuning_[0]=433920000;self->tuning_[1]=self->tuning_[2]=40;
  memcpy(self->addresses_[0],"BACON",5);memcpy(self->addresses_[1],"BACON",5);
  self->tag_=(TypeATag){{0x04,0xBA,0xC0,0x01},4,4,8};
- self->device=(Device){self,cb_name,cb_status,cb_uptime_ms,cb_battery_mv,cb_tune,cb_address,cb_transmit,cb_receive,cb_scan,cb_ir_transmit,cb_ir_receive,cb_sleep,cb_wake};
+ for(unsigned r=0;r<2;r++)for(unsigned ch=0;ch<ACTIVITY_CHANNELS;ch++)
+  self->activity_percent_[r][ch]=(ch>=8&&ch<20)?75:(ch>=38&&ch<48)?25:(ch>=73&&ch<81)?50:0;
+ self->device=(Device){self,cb_name,cb_status,cb_uptime_ms,cb_battery_mv,cb_tune,cb_address,cb_transmit,cb_receive,cb_scan,cb_ir_transmit,cb_ir_receive,cb_sleep,cb_wake,sim_activity};
 }

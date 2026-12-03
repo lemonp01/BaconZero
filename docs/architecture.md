@@ -36,6 +36,10 @@ The watchdog supervises the device task after initialization with a 15-second in
 
 `Application` accepts an optional `CommandExtension`. The shipped `user_commands()` callback table implements `hello`. Extensions receive validated tokens, cannot override built-ins, and are blocked during peripheral sleep. See [developer-guide.md](developer-guide.md) for registration, module integration, and the external Wi-Fi reader example.
 
+## Receive-only activity snapshots
+
+`activity <0|1> [samples]` uses the selected nRF24L01+ RPD bit across 84 center frequencies. The same command serves serial and OLED menus. It sets and verifies RX mode with auto-ACK disabled, bounds samples and duration, restores the previous channel/power state, and discards RX FIFO data. The simulator supplies clearly labeled synthetic readings. See [activity-monitor.md](activity-monitor.md) for timing, output interpretation, and failure behavior.
+
 ## RF profiles
 
 CC1101 assumes a **26 MHz crystal**. The fixed modem profile is approximately 38.38 kbit/s 2-FSK, ±20.63 kHz deviation, 101.56 kHz receiver bandwidth, four preamble bytes, sync `D391` repeated for 32-bit sync, variable-length packets, CRC16, no whitening, and no address filtering. Length + at most 61 payload bytes + two appended status bytes fits its 64-byte FIFO. FIFO status is read repeatedly to account for changing status values. RX ends in IDLE before the complete FIFO is read. Frequency changes select a nominal 0 dBm PA-table entry for the nearest reference band; matching networks and actual output power need bench verification. [TI CC1101 datasheet](https://www.ti.com/lit/ds/symlink/cc1101.pdf).

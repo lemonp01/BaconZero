@@ -70,6 +70,14 @@ status
                         "sim battery 3700 extra", "sim tag 123", "sim tag GGAABBCC"]:
             check("ERROR" in run(invalid + "\n", expected=1), f"invalid simulation command accepted: {invalid}")
 
+        output = run("activity 0\nactivity 1 16\n")
+        for expected in ["ACTIVITY NRF0 RX ONLY", "ACTIVITY NRF1 RX ONLY", "SIMULATED / NO RF",
+                         "8 samples/channel", "16 samples/channel", "2480-2483"]:
+            check(expected in output, f"missing activity output: {expected}")
+        output = run("activity 0 17\nactivity 0 1\n", expected=1)
+        check("ERROR invalid argument" in output and "1 samples/channel" in output,
+              "invalid monitor input must fail without stopping subsequent commands")
+
         missing = subprocess.run([str(binary), "--script", str(script) + ".missing"],
                                  capture_output=True, text=True, timeout=10)
         check(missing.returncode == 2 and "Cannot open script" in missing.stderr, "missing script must report exit 2")

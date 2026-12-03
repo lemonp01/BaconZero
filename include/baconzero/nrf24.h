@@ -1,5 +1,6 @@
 #pragma once
 #include "baconzero/common.h"
+#include "baconzero/activity.h"
 typedef enum { Nrf24Error_none, Nrf24Error_invalid_argument, Nrf24Error_not_initialized, Nrf24Error_io, Nrf24Error_timeout, Nrf24Error_device_not_found, Nrf24Error_malformed_packet, Nrf24Error_max_retries } Nrf24Error;
 
 #define NRF24_MAX_PAYLOAD 31
@@ -23,6 +24,10 @@ Nrf24Error nrf24_set_channel(Nrf24*,uint8_t channel);
 Nrf24Error nrf24_set_address(Nrf24*,const uint8_t *address);
 Nrf24Error nrf24_transmit(Nrf24*,const uint8_t*,size_t,uint32_t timeout_ms);
 Nrf24Error nrf24_receive(Nrf24*,Nrf24Packet*,uint32_t timeout_ms);
+/* Finite receive-only sweep, 1..16 samples/channel, 5 second deadline.
+ * Preserves channel/address/power state; discards RX FIFO contents.
+ * Clears result on failure. A failed cleanup invalidates the driver. */
+Nrf24Error nrf24_activity(Nrf24*,uint8_t samples,ActivityScan *result);
 Nrf24Error nrf24_sleep(Nrf24*);
 Nrf24Error nrf24_wake(Nrf24*);
 const char *nrf24_error_name(Nrf24Error);

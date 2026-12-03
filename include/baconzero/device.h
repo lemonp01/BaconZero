@@ -2,6 +2,7 @@
 #include "baconzero/common.h"
 #include "baconzero/infrared.h"
 #include "baconzero/pn532.h"
+#include "baconzero/activity.h"
 /* Callback tables borrow context; keep it alive at a stable address.
  * Required callbacks and object/output pointers must be non-NULL.
  * Operations run synchronously on one owner task; buffers are not retained. */
@@ -28,6 +29,8 @@ typedef struct {
  Result (*ir_receive)(void*,IrSignal*,uint32_t);
  Result (*sleep)(void*);
  Result (*wake)(void*);
+ /* Optional receive-only monitor; NULL reports unavailable. */
+ Result (*activity)(void*,Radio,uint8_t,ActivityScan*);
 } Device;
 static inline const char * device_name(Device *device){return device->name(device->context);}
 static inline DeviceStatus device_status(Device *device){return device->status(device->context);}
@@ -42,3 +45,8 @@ static inline Result device_ir_transmit(Device *device ,const IrSignal *signal){
 static inline Result device_ir_receive(Device *device ,IrSignal *signal,uint32_t timeout_ms){return device->ir_receive(device->context ,signal,timeout_ms);}
 static inline Result device_sleep(Device *device){return device->sleep(device->context);}
 static inline Result device_wake(Device *device){return device->wake(device->context);}
+static inline Result device_activity(Device *device,Radio radio,uint8_t samples,ActivityScan *result){
+ if(!result)return Result_invalid_argument;
+ *result=(ActivityScan){0};
+ return device->activity?device->activity(device->context,radio,samples,result):Result_unavailable;
+}

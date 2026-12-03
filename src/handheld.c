@@ -25,12 +25,14 @@ static const Item nrf0[]={
     {"Receive 1 second","nrf 0 rx 1000",Action_command,0,false},
     {"Set channel",NULL,Action_channel0,0,false},
     {"Send test BACON","nrf 0 tx 4241434F4E",Action_command,0,true},
+    {"2.4GHz activity","activity 0",Action_command,0,false},
     {"Back",NULL,Action_back,0,false}
 };
 static const Item nrf1[]={
     {"Receive 1 second","nrf 1 rx 1000",Action_command,0,false},
     {"Set channel",NULL,Action_channel1,0,false},
     {"Send test BACON","nrf 1 tx 4241434F4E",Action_command,0,true},
+    {"2.4GHz activity","activity 1",Action_command,0,false},
     {"Back",NULL,Action_back,0,false}
 };
 static const Item ir[]={

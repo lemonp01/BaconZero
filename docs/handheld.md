@@ -35,7 +35,7 @@ Buttons debounce for 30 ms. Hold does not auto-repeat, and simultaneous button c
 | Status | Uptime, module status and battery estimate; scroll down for all lines |
 | NFC scan | Read one Type A tag during a 1-second window |
 | CC1101 | Receive, choose 315/433.92/868.35/915 MHz, send the fixed `BACON` test payload |
-| nRF24 0 / 1 | Receive, choose a new channel 0–125, send `BACON` |
+| nRF24 0 / 1 | Receive, choose a new channel 0–125, send `BACON`, receive-only 2.4 GHz activity snapshot |
 | Infrared | Learn a NEC key, replay it, or send the NEC address `0x10` / command `0x20` test frame |
 | Power | Battery/status, sleep, wake/re-probe |
 | User apps | Working `hello` extension; entry point for developer applications |
@@ -43,6 +43,8 @@ Buttons debounce for 30 ms. Hold does not auto-repeat, and simultaneous button c
 Channel editing starts with a proposed value of 40; it is applied only on Select. It does not claim to display the current setting, which might have been changed through serial. Frequency presets must match your RF hardware. Exact custom payload/address entry remains available through the serial console.
 
 For IR learning, enter the Learn screen, point a NEC remote at the receiver, and press a key within two seconds. A full standard or extended NEC frame is stored in RAM; a repeat-only frame is not a new key. Replay uses the ordinary transmit path and critical-battery policy. A failed learn leaves the last successfully learned key unchanged. The key survives peripheral sleep/wake but not reset or power loss; there is no flash save feature.
+
+For **2.4GHz activity**, Select collects a snapshot; Previous/Next scroll frequency-group hit rates. Select returns to the menu so another Select refreshes the scan. See [activity-monitor.md](activity-monitor.md) for what the readings mean.
 
 Radio receive windows still run one at a time. Use a matching external transmitter during the receive window; sequential local TX then RX is not a physical loopback test.
 
