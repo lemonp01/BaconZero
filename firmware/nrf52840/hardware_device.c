@@ -2,7 +2,7 @@
 #include "hardware_device.h"
 #include "ir_hal.h"
 #include "platform.h"
-#include BACONZERO_BOARD_HEADER
+#include "board_options.h"
 #include "nrf.h"
 #include "FreeRTOS.h"
 #include "task.h"
@@ -59,14 +59,18 @@ const char* hardware_name(void *context){HardwareDevice *self=context;(void)self
 DeviceStatus hardware_status(void *context){HardwareDevice *self=context;(void)self;return (DeviceStatus){{self->cc_.initialized_,self->nrf0_.initialized_,self->nrf1_.initialized_},self->nfc_.initialized_,self->ir_ready_,self->sleeping_};}
 uint64_t hardware_uptime_ms(void *context){HardwareDevice *self=context;(void)self;return board_now_ms();}
 uint16_t hardware_battery_mv(void *context){HardwareDevice *self=context;(void)self;
-    if(BZ_BATTERY_AIN<0)return 0;
+    if(BZ_BATTERY_AIN<0&&!BZ_BATTERY_VDDH)return 0;
     _Alignas(4) static int16_t sample;
     _Alignas(4) static int16_t calibration_samples[2];
     NRF_SAADC->ENABLE=SAADC_ENABLE_ENABLE_Enabled;
     NRF_SAADC->RESOLUTION=SAADC_RESOLUTION_VAL_12bit;
     NRF_SAADC->OVERSAMPLE=0;
     for(unsigned i=0;i<8;++i){NRF_SAADC->CH[i].PSELP=0;NRF_SAADC->CH[i].PSELN=0;}
+#if BZ_BATTERY_VDDH
+    NRF_SAADC->CH[0].PSELP=SAADC_CH_PSELP_PSELP_VDDHDIV5;
+#else
     NRF_SAADC->CH[0].PSELP=(uint32_t)(BZ_BATTERY_AIN+1);
+#endif
     NRF_SAADC->CH[0].CONFIG=(SAADC_CH_CONFIG_GAIN_Gain1_6<<SAADC_CH_CONFIG_GAIN_Pos)|
         (SAADC_CH_CONFIG_REFSEL_Internal<<SAADC_CH_CONFIG_REFSEL_Pos)|
         (SAADC_CH_CONFIG_TACQ_40us<<SAADC_CH_CONFIG_TACQ_Pos);

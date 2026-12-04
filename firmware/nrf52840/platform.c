@@ -213,6 +213,8 @@ void baconzero_main(void) {
     DWT->CYCCNT=0;DWT->CTRL|=DWT_CTRL_CYCCNTENA_Msk;
     NRF_CLOCK->EVENTS_HFCLKSTARTED=0;NRF_CLOCK->TASKS_HFCLKSTART=1;
     if(!wait_cycles(&NRF_CLOCK->EVENTS_HFCLKSTARTED,20000))baconzero_assert_failed(__FILE__,__LINE__);
+    // Switch on the external module supply first so radios/OLED/NFC power up.
+    output_pin(BZ_EXT_POWER,BZ_EXT_POWER_ACTIVE_LOW==0);
     output_pin(BZ_STATUS_LED,BZ_STATUS_LED_ACTIVE_LOW!=0);
     const int pins[]={BZ_BUTTON_PREVIOUS,BZ_BUTTON_NEXT,BZ_BUTTON_SELECT};
     for(unsigned i=0;i<BZ_COUNT(pins);i++){int pin=pins[i];if(pin>=0)port(pin)->PIN_CNF[pin%32]=GPIO_PIN_CNF_PULL_Pullup<<GPIO_PIN_CNF_PULL_Pos;}
